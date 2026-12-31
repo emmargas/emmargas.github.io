@@ -8,13 +8,23 @@ const toggle = open => { nav.classList.toggle('open', open); menu.setAttribute('
 menu.onclick = () => toggle(!nav.classList.contains('open'));
 nav.addEventListener('click', e => e.target.closest('a') && toggle(false));
 
-$$('[data-service]').forEach(a => a.addEventListener('click', () => { $('#service').value = a.dataset.service; }));
+$$('[data-service]').forEach(a => a.addEventListener('click', () => { $('#service').value = a.dataset.service; const seg = a.closest('.seg'); if (seg) $('#segment').selectedIndex = [...seg.parentNode.children].indexOf(seg); }));
 
-const shots = $$('.shot');
+if (!$('#form')) return; // guide pages only need the menu
+
+const shots = $$('.shot'), more = $('#more');
+let cat = 'all', all = false;
+const gallery = () => {
+  let n = 0;
+  shots.forEach(s => { const match = cat === 'all' || s.dataset.c === cat; if (match) n++; s.hidden = !match || (!all && n > 9); });
+  more.hidden = all || n <= 9;
+};
 $$('.filters button').forEach(b => b.onclick = () => {
   $$('.filters button').forEach(x => x.setAttribute('aria-pressed', x === b));
-  shots.forEach(s => s.hidden = b.dataset.f !== 'all' && s.dataset.c !== b.dataset.f);
+  cat = b.dataset.f; all = false; gallery();
 });
+more.onclick = () => { all = true; gallery(); };
+gallery();
 
 const lb = $('#lb'); let list = [], i = 0;
 const show = n => {
@@ -34,14 +44,28 @@ const rows = $$('tbody tr'), q = $('#q'), t = $('#t');
 const filter = () => {
   const s = q.value.trim().toLowerCase(); let n = 0;
   rows.forEach(r => { r.hidden = !((!t.value || r.dataset.t === t.value) && r.textContent.toLowerCase().includes(s)); if (!r.hidden) n++; });
-  $('#count').textContent = `${n} project${n === 1 ? '' : 's'}`;
+  $('#count').textContent = document.documentElement.lang === 'te' ? `${n} ప్రాజెక్టులు` : `${n} project${n === 1 ? '' : 's'}`;
 };
 q.oninput = t.onchange = filter; filter();
+
+const sort = $('#sort'), body = $('tbody');
+const year = r => Math.max(0, ...(r.cells[3].textContent.match(/\d{4}/g) || []).map(Number));
+const original = [...rows];
+sort.onchange = () => {
+  const by = {
+    new: (a, b) => year(b) - year(a),
+    old: (a, b) => (year(a) || 9999) - (year(b) || 9999),
+    client: (a, b) => a.cells[1].textContent.localeCompare(b.cells[1].textContent),
+    type: (a, b) => a.dataset.t.localeCompare(b.dataset.t) || year(b) - year(a)
+  }[sort.value];
+  body.append(...[...original].sort(by));
+  $('.table').scrollTop = 0;
+};
 
 $('#form').addEventListener('submit', e => {
   e.preventDefault();
   const d = new FormData(e.target);
-  const text = `New enquiry from website\nName: ${d.get('name')}\nMobile: ${d.get('phone')}\nArea: ${d.get('area') || '-'}\nService: ${d.get('service')}\nDetails: ${d.get('msg') || '-'}`;
+  const text = `New enquiry from website\nName: ${d.get('name')}\nMobile: ${d.get('phone')}\nCustomer type: ${d.get('segment')}\nArea: ${d.get('area') || '-'}\nService: ${d.get('service')}\nDetails: ${d.get('msg') || '-'}`;
   if (e.submitter && e.submitter.value === 'mail')
     location.href = `mailto:${MAIL}?subject=${encodeURIComponent('Website enquiry: ' + d.get('service'))}&body=${encodeURIComponent(text)}`;
   else window.open(`https://wa.me/${PHONE}?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
